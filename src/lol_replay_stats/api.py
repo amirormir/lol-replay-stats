@@ -2,16 +2,36 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 from .models import GameStats
 from .parser import RoflParseError, parse_rofl
 from .stats import enrich
 
 app = FastAPI(title="LoL Replay Stats", version="0.1.0")
+
+# Le navigateur uploade le .rofl directement vers ce service (bypass Vercel), il
+# faut donc autoriser l'origine web via CORS. Par defaut permissif ("*") : le
+# service est stateless (pas de cookies/credentials), donc sans risque, et cela
+# evite de casser l'upload en prod. Restreignable via CORS_ALLOW_ORIGINS
+# (liste separee par des virgules) pour durcir si besoin.
+_cors_origins = os.environ.get("CORS_ALLOW_ORIGINS", "*")
+_allow_origins = (
+    ["*"]
+    if _cors_origins.strip() == "*"
+    else [o.strip() for o in _cors_origins.split(",") if o.strip()]
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allow_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Accept uploads up to 100 MB
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
